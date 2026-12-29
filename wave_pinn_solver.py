@@ -87,21 +87,47 @@ for epoch in range(epochs):
     if (epoch + 1) % 500 == 0:
         print(f"Epoch [{epoch+1}/{epochs}], Loss: {loss.item():.6f}")
 
-# Evaluate and plot results at t = 0.5
-x_test = torch.linspace(0, 1, 200).view(-1, 1)
-t_test = torch.full_like(x_test, 0.5)
+# Evaluate across full space-time domain for heatmap
+x_grid = np.linspace(0, 1, 100)
+t_grid = np.linspace(0, 1, 100)
+X, T = np.meshgrid(x_grid, t_grid)
+
+x_flat = torch.tensor(X.flatten()[:, None], dtype=torch.float32)
+t_flat = torch.tensor(T.flatten()[:, None], dtype=torch.float32)
+
 with torch.no_grad():
-    u_pred = model(x_test, t_test).numpy()
+    U_pred = model(x_flat, t_flat).numpy().reshape(X.shape)
 
-u_exact = np.sin(np.pi * x_test.numpy()) * np.cos(np.pi * c * 0.5)
+# Create a 2-panel publication-style figure
+fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
 
-plt.figure(figsize=(8, 4))
-plt.plot(x_test.numpy(), u_exact, 'k-', linewidth=2, label='Analytical Solution')
-plt.plot(x_test.numpy(), u_pred, 'r--', linewidth=2, label='PINN Prediction')
-plt.title('1D Wave Equation Solution at t = 0.5')
-plt.xlabel('Spatial Coordinate (x)')
-plt.ylabel('Wave Amplitude u(x, t)')
-plt.legend()
-plt.grid(True)
+# Panel 1: Space-Time Wave Evolution Heatmap
+im = axes[0].pcolormesh(T, X, U_pred, shading='auto', cmap='RdBu_r', vmin=-1, vmax=1)
+fig.colorbar(im, ax=axes[0], label='Wave Amplitude u(x, t)')
+axes[0].set_title('Space-Time Wave Propagation (PINN Prediction)')
+axes[0].set_xlabel('Time (t)')
+axes[0].set_ylabel('Spatial Coordinate (x)')
+
+# Panel 2: Wave Profiles at Multiple Time Snapshots
+x_test = torch.linspace(0, 1, 200).view(-1, 1)
+time_snapshots = [0.0, 0.25, 0.75]
+colors = ['b', 'g', 'r']
+
+for t_val, col in zip(time_snapshots, colors):
+    t_test = torch.full_like(x_test, t_val)
+    with torch.no_grad():
+        u_p = model(x_test, t_test).numpy()
+    u_ex = np.sin(np.pi * x_test.numpy()) * np.cos(np.pi * c * t_val)
+    
+    axes[1].plot(x_test.numpy(), u_ex, color=col, linestyle='-', linewidth=2, label=f'Exact (t={t_val})')
+    axes[1].plot(x_test.numpy(), u_p, color='k', linestyle='--', linewidth=1.5, label=f'PINN (t={t_val})' if t_val==0.0 else "")
+
+axes[1].set_title('Wave Snapshots: Analytical vs. PINN')
+axes[1].set_xlabel('Spatial Coordinate (x)')
+axes[1].set_ylabel('Wave Amplitude u(x, t)')
+axes[1].legend(loc='upper right', fontsize=9)
+axes[1].grid(True, alpha=0.4)
+
+plt.tight_layout()
 plt.savefig('wave_solution_comparison.png', dpi=300)
 plt.show()
