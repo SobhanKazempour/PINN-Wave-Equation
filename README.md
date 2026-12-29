@@ -15,3 +15,5 @@ Instead of relying solely on labeled training datasets, the neural network embed
 ```bash
 pip install torch numpy matplotlib
 ```
+### Results
+![Wave Equation PINN Results](wave_solution_comparison.png)
